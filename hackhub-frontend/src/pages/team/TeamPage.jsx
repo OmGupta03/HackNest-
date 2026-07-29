@@ -1,0 +1,714 @@
+import { useEffect, useState } from 'react';
+import { useSearchParams, Link } from 'react-router-dom';
+import { useForm } from 'react-hook-form';
+import { HiUserGroup, HiArrowRight, HiUserPlus, HiTrash, HiUser, HiXMark, HiPencilSquare } from 'react-icons/hi2';
+import { useAuth } from '../../hooks/useAuth';
+import { useToast } from '../../hooks/useToast';
+import { useConfirm } from '../../hooks/useConfirm';
+import * as teamService from '../../services/teamService';
+import * as registrationService from '../../services/registrationService';
+import * as hackathonService from '../../services/hackathonService';
+import Card from '../../components/common/Card';
+import Input from '../../components/common/Input';
+import Button from '../../components/common/Button';
+import Badge from '../../components/common/Badge';
+import PageHeader from '../../components/common/PageHeader';
+import EmptyState from '../../components/common/EmptyState';
+import Loader from '../../components/common/Loader';
+import { emailRule } from '../../utils/validators';
+
+const TeamPage = () => {
+  const [searchParams] = useSearchParams();
+  const hackathonId = searchParams.get('hackathonId');
+  const { user } = useAuth();
+  const { showToast } = useToast();
+  const confirm = useConfirm();
+
+  const [team, setTeam] = useState(null);
+  const [pendingInvite, setPendingInvite] = useState(null);
+  const [hackathon, setHackathon] = useState(null);
+  const [registration, setRegistration] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [actionError, setActionError] = useState('');
+  const [actionLoading, setActionLoading] = useState(false);
+
+  // Registration Form States
+  const [showRegisterModal, setShowRegisterModal] = useState(false);
+  const [regLeaderName, setRegLeaderName] = useState('');
+  const [regLeaderEmail, setRegLeaderEmail] = useState('');
+  const [regLeaderAge, setRegLeaderAge] = useState('');
+  const [regTeamName, setRegTeamName] = useState('');
+  const [regMemberCount, setRegMemberCount] = useState(1);
+  const [regExtraMembers, setRegExtraMembers] = useState([]);
+
+  const { register, handleSubmit, reset } = useForm();
+  const inviteForm = useForm();
+
+  const fetchTeamStatus = async () => {
+    setLoading(true);
+    try {
+      const [teamRes, hackathonRes, regRes] = await Promise.all([
+        teamService.getMyTeamForHackathon(hackathonId),
+        hackathonService.getHackathonById(hackathonId),
+        registrationService.getMyRegistration(hackathonId),
+      ]);
+      setTeam(teamRes.team);
+      setPendingInvite(teamRes.pendingInvite);
+      setHackathon(hackathonRes.hackathon);
+      setRegistration(regRes.registration || null);
+      if (teamRes.team) {
+        setRegTeamName(teamRes.team.name);
+      }
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (hackathonId) {
+      fetchTeamStatus().then(() => {
+        const autoReg = searchParams.get('register') === 'true';
+        if (autoReg) {
+          setShowRegisterModal(true);
+        }
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hackathonId]);
+
+  const handleCreateTeam = async (data) => {
+    setActionLoading(true);
+    setActionError('');
+    try {
+      await teamService.createTeam({ name: data.name, hackathonId });
+      reset();
+      await fetchTeamStatus();
+      showToast('Team created successfully!');
+    } catch (err) {
+      setActionError(err.message);
+      showToast(err.message, 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleAcceptInvite = async () => {
+    setActionLoading(true);
+    try {
+      await teamService.acceptInvite(pendingInvite._id);
+      await fetchTeamStatus();
+      showToast('Invite accepted!');
+    } catch (err) {
+      setActionError(err.message);
+      showToast(err.message, 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleInvite = async (data) => {
+    setActionLoading(true);
+    setActionError('');
+    try {
+      await teamService.inviteMember(team._id, data.email);
+      inviteForm.reset();
+      await fetchTeamStatus();
+      showToast(`Invite sent to ${data.email}`);
+    } catch (err) {
+      setActionError(err.message);
+      showToast(err.message, 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleRemoveMember = async (memberId) => {
+    const ok = await confirm({ title: 'Remove member', message: 'Remove this member from the team?', danger: true });
+    if (!ok) return;
+    setActionLoading(true);
+    try {
+      await teamService.removeMember(team._id, memberId);
+      await fetchTeamStatus();
+      showToast('Member removed');
+    } catch (err) {
+      setActionError(err.message);
+      showToast(err.message, 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleLeave = async () => {
+    const ok = await confirm({ title: 'Leave team', message: 'Are you sure you want to leave this team?', danger: true });
+    if (!ok) return;
+    setActionLoading(true);
+    try {
+      await teamService.leaveTeam(team._id);
+      await fetchTeamStatus();
+      showToast('You have left the team');
+    } catch (err) {
+      setActionError(err.message);
+      showToast(err.message, 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleTransferLeadership = async (newLeaderId) => {
+    const ok = await confirm({ title: 'Transfer leadership', message: 'Transfer leadership to this member?' });
+    if (!ok) return;
+    setActionLoading(true);
+    try {
+      await teamService.transferLeadership(team._id, newLeaderId);
+      await fetchTeamStatus();
+      showToast('Leadership transferred');
+    } catch (err) {
+      setActionError(err.message);
+      showToast(err.message, 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleDeleteTeam = async () => {
+    const ok = await confirm({ title: 'Delete team', message: 'Delete this team permanently? This cannot be undone.', danger: true });
+    if (!ok) return;
+    setActionLoading(true);
+    try {
+      await teamService.deleteTeam(team._id);
+      await fetchTeamStatus();
+      showToast('Team deleted');
+    } catch (err) {
+      setActionError(err.message);
+      showToast(err.message, 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleOpenRegisterModal = () => {
+    if (registration) {
+      setRegTeamName(registration.teamName || team?.name || '');
+      setRegLeaderName(registration.leaderName || '');
+      setRegLeaderEmail(registration.leaderEmail || '');
+      setRegLeaderAge(registration.leaderAge ? String(registration.leaderAge) : '');
+      setRegMemberCount(registration.memberCount || 1);
+      setRegExtraMembers(registration.extraMembers || []);
+    } else {
+      setRegTeamName(team ? team.name : '');
+      setRegLeaderName('');
+      setRegLeaderEmail('');
+      setRegLeaderAge('');
+
+      const leaderId = user?.id || user?._id;
+      const nonLeaderMembers = (team?.members || []).filter(
+        (m) => (m._id || m) !== leaderId && m.email !== user?.email
+      );
+
+      const initialCount = nonLeaderMembers.length + 1;
+      setRegMemberCount(initialCount);
+
+      const extra = [];
+      for (let i = 0; i < initialCount - 1; i++) {
+        const memberUser = nonLeaderMembers[i];
+        extra.push({
+          name: memberUser?.name || '',
+          email: memberUser?.email || '',
+          age: '',
+        });
+      }
+      setRegExtraMembers(extra);
+    }
+    setShowRegisterModal(true);
+  };
+
+  const handleMemberCountChange = (count) => {
+    setRegMemberCount(count);
+    const leaderId = user?.id || user?._id;
+    const nonLeaderMembers = (team?.members || []).filter(
+      (m) => (m._id || m) !== leaderId && m.email !== user?.email
+    );
+
+    setRegExtraMembers((prev) => {
+      const needed = count - 1;
+      const updated = [...prev];
+      if (updated.length > needed) {
+        return updated.slice(0, needed);
+      }
+      while (updated.length < needed) {
+        const index = updated.length;
+        const memberUser = nonLeaderMembers[index];
+        updated.push({
+          name: memberUser?.name || '',
+          email: memberUser?.email || '',
+          age: '',
+        });
+      }
+      return updated;
+    });
+  };
+
+  const handleExtraMemberChange = (index, field, value) => {
+    setRegExtraMembers((prev) => {
+      const updated = [...prev];
+      updated[index] = {
+        ...updated[index],
+        [field]: value,
+      };
+      return updated;
+    });
+  };
+
+  const handleRegisterSubmit = async (e) => {
+    e.preventDefault();
+    if (!regLeaderName.trim()) {
+      showToast('Please enter leader name', 'warning');
+      return;
+    }
+    if (!regLeaderEmail.trim() || !/\S+@\S+\.\S+/.test(regLeaderEmail.trim())) {
+      showToast('Please enter a valid leader email address', 'warning');
+      return;
+    }
+    if (!regLeaderAge) {
+      showToast('Please enter leader age', 'warning');
+      return;
+    }
+    if (!regTeamName.trim()) {
+      showToast('Please enter team name', 'warning');
+      return;
+    }
+
+    for (let i = 0; i < regExtraMembers.length; i++) {
+      const m = regExtraMembers[i];
+      if (!m.name.trim() || !m.email.trim() || !m.age) {
+        showToast(`Please fill all details for Member ${i + 2}`, 'warning');
+        return;
+      }
+      if (!/\S+@\S+\.\S+/.test(m.email)) {
+        showToast(`Invalid email address for Member ${i + 2}`, 'warning');
+        return;
+      }
+    }
+
+    setActionLoading(true);
+    setActionError('');
+    try {
+      let targetTeamId = team?._id;
+
+      if (!targetTeamId) {
+        // Automatically create team first using entered Team Name
+        const newTeamRes = await teamService.createTeam({
+          name: regTeamName.trim(),
+          hackathonId,
+        });
+        targetTeamId = newTeamRes.team._id;
+      }
+
+      await registrationService.registerTeam({
+        hackathonId,
+        teamId: targetTeamId,
+        leaderName: regLeaderName.trim(),
+        leaderAge: parseInt(regLeaderAge),
+        leaderEmail: regLeaderEmail.trim(),
+        teamName: regTeamName.trim(),
+        memberCount: regMemberCount,
+        extraMembers: regExtraMembers.map((m) => ({
+          name: m.name.trim(),
+          email: m.email.trim(),
+          age: parseInt(m.age),
+        })),
+      });
+
+      setShowRegisterModal(false);
+      showToast('Team registered for hackathon successfully!', 'success');
+      await fetchTeamStatus();
+    } catch (err) {
+      setActionError(err.message);
+      showToast(err.message, 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  if (!hackathonId) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-12">
+        <PageHeader
+          title="Team Workspace"
+          description="Manage team members, transfer leadership, send invites, and register for hackathons."
+        />
+        <EmptyState
+          icon={HiUserGroup}
+          title="No Hackathon Selected"
+          message="Teams are organized per hackathon event. Please select a hackathon from the directory to manage your team."
+          action={
+            <Link to="/">
+              <Button size="md">
+                Browse Hackathons <HiArrowRight className="ml-1 text-xs" />
+              </Button>
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+  if (loading) return <Loader label="Fetching team status..." />;
+
+  const isLeader = team && user && team.leader._id === user._id;
+
+  return (
+    <div className="max-w-xl mx-auto px-4 py-10">
+      <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white mb-6">Team Dashboard</h1>
+
+      {actionError && (
+        <div className="p-3 mb-4 text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 rounded-lg">
+          {actionError}
+        </div>
+      )}
+
+      {/* Case 1: Has a pending invite */}
+      {pendingInvite && !team && (
+        <Card className="mb-6 border-brand-200 dark:border-brand-800/40">
+          <h2 className="font-semibold text-lg text-slate-900 dark:text-white mb-1">Team Invitation</h2>
+          <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">
+            You've been invited to join <span className="font-semibold text-brand-600 dark:text-brand-400">{pendingInvite.name}</span>.
+          </p>
+          <Button onClick={handleAcceptInvite} loading={actionLoading}>Accept Invite</Button>
+        </Card>
+      )}
+
+      {/* Case 2: No team & no invite */}
+      {!team && !pendingInvite && (
+        <Card className="border-brand-200 dark:border-brand-900/40 text-center py-8 space-y-4">
+          <div>
+            <h2 className="font-extrabold text-2xl text-slate-900 dark:text-white mb-1">
+              Hackathon Registration
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto">
+              Complete your team name, leader age, and member details in one step to enter {hackathon?.title || 'this event'}.
+            </p>
+          </div>
+          <Button onClick={handleOpenRegisterModal} size="lg" className="shadow-lg shadow-brand-600/30 gap-2">
+            Open Registration Form <HiArrowRight className="text-lg" />
+          </Button>
+        </Card>
+      )}
+
+      {/* Case 3: Has a team */}
+      {team && (
+        <div className="space-y-6">
+          <Card className="border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <div className="flex items-center gap-3">
+                  <h2 className="font-extrabold text-2xl text-slate-900 dark:text-white tracking-tight">{team.name}</h2>
+                  {isLeader && (
+                    <span className="text-xs bg-brand-50 dark:bg-brand-950/80 text-brand-600 dark:text-brand-400 border border-brand-200 dark:border-brand-800 px-2.5 py-0.5 rounded-full font-bold">
+                      Leader
+                    </span>
+                  )}
+                </div>
+                {registration ? (
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <Badge variant={registration.status === 'approved' ? 'success' : registration.status === 'rejected' ? 'danger' : 'warning'}>
+                      Registration: {registration.status}
+                    </Badge>
+                    <span className="text-xs text-slate-400">• Registered for {hackathon?.title}</span>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    Not registered yet for {hackathon?.title}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                {isLeader && (
+                  <Button
+                    onClick={handleOpenRegisterModal}
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5 text-xs font-semibold cursor-pointer"
+                  >
+                    <HiPencilSquare className="text-base text-brand-500" />
+                    {registration ? 'Edit Registration' : 'Register Now'}
+                  </Button>
+                )}
+                {!isLeader && (
+                  <Button variant="outline" size="sm" onClick={handleLeave} loading={actionLoading}>
+                    Leave Team
+                  </Button>
+                )}
+                {isLeader && (
+                  <Button variant="danger" size="sm" onClick={handleDeleteTeam} loading={actionLoading} className="gap-1 text-xs">
+                    <HiTrash className="text-sm" /> Delete
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {/* Registration Summary Banner if registered */}
+            {registration && (
+              <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 mb-6">
+                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Registered Profile Details</p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                  <div>
+                    <span className="text-slate-400">Leader Name:</span>
+                    <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">{registration.leaderName || user.name}</p>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Leader Email:</span>
+                    <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">{registration.leaderEmail || user.email}</p>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Leader Age:</span>
+                    <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">{registration.leaderAge || 'N/A'}</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Team Members ({team.members.length})</p>
+            <ul className="space-y-2 mb-4">
+              {team.members.map((m) => (
+                <li key={m._id} className="flex items-center justify-between text-sm bg-slate-50 dark:bg-slate-800/60 px-4 py-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-600 dark:text-brand-400 flex items-center justify-center font-bold text-xs">
+                      {m.name?.[0]?.toUpperCase() || 'M'}
+                    </div>
+                    <div>
+                      <p className="text-slate-800 dark:text-slate-200 font-semibold text-sm">
+                        {m.name} {m._id === team.leader._id && <span className="text-xs text-brand-600 dark:text-brand-400 ml-1 font-bold">(Leader)</span>}
+                      </p>
+                      <p className="text-xs text-slate-400">{m.email}</p>
+                    </div>
+                  </div>
+                  {isLeader && m._id !== team.leader._id && (
+                    <div className="flex gap-3">
+                      <button
+                        onClick={() => handleTransferLeadership(m._id)}
+                        className="text-xs text-brand-600 dark:text-brand-400 hover:underline cursor-pointer font-semibold"
+                      >
+                        Make Leader
+                      </button>
+                      <button
+                        onClick={() => handleRemoveMember(m._id)}
+                        className="text-xs text-red-600 dark:text-red-400 hover:underline cursor-pointer font-semibold"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+
+            {team.pendingInvites?.length > 0 && (
+              <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Pending Invitations</p>
+                <div className="space-y-1.5">
+                  {team.pendingInvites.map((inv) => (
+                    <div key={inv.email} className="flex items-center justify-between text-xs bg-amber-50/50 dark:bg-amber-950/30 px-3.5 py-2 rounded-lg border border-amber-200/50 dark:border-amber-900/40">
+                      <span className="text-slate-700 dark:text-slate-300 font-medium">{inv.email}</span>
+                      <span className="text-amber-600 dark:text-amber-400 font-semibold">Awaiting Acceptance</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </Card>
+
+          {/* Invite form — leader only */}
+          {isLeader && (
+            <Card>
+              <h2 className="font-bold text-lg text-slate-900 dark:text-white mb-3">Invite Teammates</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Enter a registered user's email address to send an invitation to join {team.name}.</p>
+              <form onSubmit={inviteForm.handleSubmit(handleInvite)} className="flex gap-3 items-start">
+                <div className="flex-1">
+                  <Input
+                    placeholder="Registered user's email"
+                    {...inviteForm.register('email', emailRule)}
+                    error={inviteForm.formState.errors.email?.message}
+                    className="!mb-0"
+                  />
+                </div>
+                <Button type="submit" loading={actionLoading} className="shrink-0">Invite Member</Button>
+              </form>
+            </Card>
+          )}
+        </div>
+      )}
+
+      {/* 4. Registration Details Form Modal */}
+      {showRegisterModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden animate-fade-in">
+            {/* Header */}
+            <div className="p-6 pb-4 border-b border-slate-100 dark:border-slate-800/80 flex items-start justify-between shrink-0">
+              <div>
+                <h3 className="font-extrabold text-xl text-slate-900 dark:text-white">
+                  Hackathon Registration Form
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  Please provide your team's profile and member list details to compete.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRegisterModal(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors p-1 cursor-pointer"
+              >
+                <HiXMark className="text-xl" />
+              </button>
+            </div>
+
+            <form onSubmit={handleRegisterSubmit} className="flex flex-col flex-1 overflow-hidden">
+              <div className="p-6 overflow-y-auto space-y-4 flex-1">
+                {/* Team Name */}
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                    Team Name
+                  </label>
+                  <Input
+                    type="text"
+                    required
+                    value={regTeamName}
+                    onChange={(e) => setRegTeamName(e.target.value)}
+                    placeholder="Enter Team Name"
+                    className="!mb-0"
+                  />
+                </div>
+
+                {/* Leader Section */}
+                <div className="border-t border-slate-100 dark:border-slate-800/80 pt-4 space-y-3">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Team Leader Details:</span>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">Full Name</label>
+                      <Input
+                        type="text"
+                        required
+                        placeholder="Enter leader's full name"
+                        value={regLeaderName}
+                        onChange={(e) => setRegLeaderName(e.target.value)}
+                        className="!mb-0"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">Email</label>
+                      <Input
+                        type="email"
+                        required
+                        placeholder="Gmail / Email Address"
+                        value={regLeaderEmail}
+                        onChange={(e) => setRegLeaderEmail(e.target.value)}
+                        className="!mb-0"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">Age (Required)</label>
+                    <Input
+                      type="number"
+                      required
+                      min="1"
+                      max="150"
+                      placeholder="Enter leader's age"
+                      value={regLeaderAge}
+                      onChange={(e) => setRegLeaderAge(e.target.value)}
+                      className="!mb-0"
+                    />
+                  </div>
+                </div>
+
+                {/* Team Members Count Dropdown */}
+                <div className="border-t border-slate-100 dark:border-slate-800/80 pt-4">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                    Total Team Members
+                  </label>
+                  <select
+                    value={regMemberCount}
+                    onChange={(e) => handleMemberCountChange(parseInt(e.target.value))}
+                    className="w-full text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 px-3.5 py-2.5 focus:outline-none"
+                  >
+                    {Array.from({ length: hackathon?.maxTeamSize || 4 }, (_, i) => i + 1).map((num) => (
+                      <option key={num} value={num}>
+                        {num} {num === 1 ? 'Member (Solo)' : 'Members'}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Additional Team Members Details */}
+                {regMemberCount > 1 && (
+                  <div className="border-t border-slate-100 dark:border-slate-800/80 pt-4 space-y-4">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-2">
+                      Additional Team Member Details:
+                    </span>
+                    {regExtraMembers.map((m, index) => (
+                      <div key={index} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800/50 space-y-3">
+                        <p className="text-xs font-bold text-brand-600 dark:text-brand-400">Member {index + 2}</p>
+                        
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">Full Name</label>
+                          <Input
+                            type="text"
+                            required
+                            placeholder={`Member ${index + 2} Name`}
+                            value={m.name}
+                            onChange={(e) => handleExtraMemberChange(index, 'name', e.target.value)}
+                            className="!mb-0"
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">Email</label>
+                            <Input
+                              type="email"
+                              required
+                              placeholder="Gmail / Email Address"
+                              value={m.email}
+                              onChange={(e) => handleExtraMemberChange(index, 'email', e.target.value)}
+                              className="!mb-0"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">Age</label>
+                            <Input
+                              type="number"
+                              required
+                              min="1"
+                              max="150"
+                              placeholder="Age"
+                              value={m.age}
+                              onChange={(e) => handleExtraMemberChange(index, 'age', e.target.value)}
+                              className="!mb-0"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Action Buttons Footer */}
+              <div className="p-4 px-6 border-t border-slate-100 dark:border-slate-800/80 flex justify-end gap-3 shrink-0 bg-slate-50/50 dark:bg-slate-900/90">
+                <Button variant="outline" type="button" onClick={() => setShowRegisterModal(false)} disabled={actionLoading}>
+                  Cancel
+                </Button>
+                <Button type="submit" loading={actionLoading}>
+                  Submit Application
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default TeamPage;
