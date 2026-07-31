@@ -64,8 +64,8 @@ const Home = () => {
   useEffect(() => {
     const fetchFeatured = async () => {
       try {
-        const res = await hackathonService.getHackathons({ status: 'upcoming' });
-        setFeatured(res.hackathons.slice(0, 3));
+        const res = await hackathonService.getHackathons();
+        setFeatured(res.hackathons || []);
       } catch (err) {
         console.error(err);
       } finally {
@@ -78,7 +78,7 @@ const Home = () => {
   const getDashboardPath = () => {
     if (!user) return '/login';
     if (user.role === 'organizer') return '/organizer/dashboard';
-    if (user.role === 'judge') return '/organizer/judges';
+    if (user.role === 'judge') return '/judge/dashboard';
     if (user.role === 'admin') return '/admin/dashboard';
     return '/participant/dashboard';
   };
@@ -157,19 +157,19 @@ const Home = () => {
         </div>
       </section>
 
-      {/* 3. Featured & Upcoming Events */}
+      {/* 3. Featured & Active Events */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6">
         <div className="flex justify-between items-end mb-8">
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider text-brand-600 dark:text-brand-400">Discover Opportunities</span>
-            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-1">Featured & Upcoming Hackathons</h2>
+            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-1">All Created Hackathons</h2>
           </div>
         </div>
 
         {loading ? (
           <Loader label="Fetching active hackathons..." />
         ) : featured.length === 0 ? (
-          <p className="text-slate-500 dark:text-slate-400 text-center py-12">No upcoming hackathons right now — check back soon.</p>
+          <p className="text-slate-500 dark:text-slate-400 text-center py-12">No created hackathons found right now — check back soon.</p>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {featured.map((h) => (
@@ -177,7 +177,21 @@ const Home = () => {
                 <div>
                   <div className="flex justify-between items-start mb-3">
                     <Badge variant="brand">{h.theme}</Badge>
-                    <Badge variant={h.mode === 'online' ? 'success' : 'info'}>{h.mode}</Badge>
+                    <div className="flex items-center gap-1.5">
+                      <Badge
+                        variant={
+                          h.status === 'completed'
+                            ? 'success'
+                            : h.status === 'ongoing'
+                            ? 'info'
+                            : 'warning'
+                        }
+                        className="capitalize"
+                      >
+                        {h.status}
+                      </Badge>
+                      <Badge variant={h.mode === 'online' ? 'success' : 'info'}>{h.mode}</Badge>
+                    </div>
                   </div>
                   <h3 className="font-bold text-xl text-slate-900 dark:text-white mb-2 leading-snug">{h.title}</h3>
                   <p className="text-sm text-slate-600 dark:text-slate-400 mb-6 line-clamp-3 leading-relaxed">{h.description}</p>

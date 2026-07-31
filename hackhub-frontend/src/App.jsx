@@ -21,6 +21,7 @@ import OrganizerDashboard from './pages/dashboard/organizer/OrganizerDashboard';
 import JudgeAssignment from './pages/dashboard/organizer/JudgeAssignment';
 import ParticipantDashboard from './pages/dashboard/participant/ParticipantDashboard';
 import JudgeDashboard from './pages/dashboard/judge/JudgeDashboard';
+import JudgeLeaderboardView from './pages/dashboard/judge/JudgeLeaderboardView';
 
 import TeamPage from './pages/team/TeamPage';
 import SubmissionPage from './pages/submission/SubmissionPage';
@@ -73,6 +74,7 @@ function App() {
                       <Route path="/judge/dashboard" element={<JudgeDashboard />} />
                       <Route path="/judge/assigned" element={<AssignedProjects />} />
                       <Route path="/judge/review/:submissionId" element={<ReviewForm />} />
+                      <Route path="/judge/leaderboard" element={<JudgeLeaderboardView />} />
                     </Route>
                   </Route>
                 </Route>

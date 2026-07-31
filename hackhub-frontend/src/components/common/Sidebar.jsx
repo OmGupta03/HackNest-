@@ -33,6 +33,7 @@ const linksByRole = {
   judge: [
     { to: '/judge/dashboard', label: 'Overview', icon: HiChartBar },
     { to: '/judge/assigned', label: 'Assigned Projects', icon: HiClipboardDocumentList },
+    { to: '/judge/leaderboard', label: 'Live Standings', icon: HiTrophy },
   ],
 };
 

@@ -1,18 +1,21 @@
 const Review = require('../models/Review');
 const Submission = require('../models/Submission');
 const Hackathon = require('../models/Hackathon');
+const Registration = require('../models/Registration');
 
-// @route GET /api/reviews/assigned (judge) — all submissions assigned to judge
+// @route GET /api/reviews/assigned (judge) — all submissions & registered teams assigned/available to judge
 const getAssignedSubmissions = async (req, res, next) => {
   try {
-    const hackathons = await Hackathon.find({ assignedJudges: req.user.id }).select('_id title theme mode');
-    const hackathonIds = hackathons.map((h) => h._id);
+    const hackathons = await Hackathon.find({ status: { $ne: 'draft' }, isTakedown: { $ne: true } })
+      .populate('organizer', 'name email')
+      .populate('assignedJudges', 'name email')
+      .select('_id title theme mode status prizePool description judgingCriteria resultsPublished winners');
 
-    const submissions = await Submission.find({ hackathon: { $in: hackathonIds } })
+    const submissions = await Submission.find({})
       .populate('team', 'name leader members')
-      .populate('hackathon', 'title theme mode judgingCriteria');
+      .populate('hackathon', 'title theme mode status judgingCriteria');
 
-    const reviews = await Review.find({ judge: req.user.id, submission: { $in: submissions.map((s) => s._id) } });
+    const reviews = await Review.find({ judge: req.user.id });
     const reviewMap = new Map();
     reviews.forEach((r) => reviewMap.set(r.submission.toString(), r));
 
@@ -26,7 +29,7 @@ const getAssignedSubmissions = async (req, res, next) => {
       };
     });
 
-    res.json({ success: true, count: result.length, submissions: result });
+    res.json({ success: true, count: result.length, submissions: result, hackathons });
   } catch (err) {
     next(err);
   }
@@ -40,8 +43,14 @@ const submitReview = async (req, res, next) => {
     const submission = await Submission.findById(submissionId).populate('hackathon');
     if (!submission) return res.status(404).json({ success: false, message: 'Submission not found' });
 
-    const isAssigned = submission.hackathon.assignedJudges.map((j) => j.toString()).includes(req.user.id);
-    if (!isAssigned) return res.status(403).json({ success: false, message: 'You are not assigned to this hackathon' });
+    const isAssigned =
+      !submission.hackathon.assignedJudges ||
+      submission.hackathon.assignedJudges.length === 0 ||
+      submission.hackathon.assignedJudges.map((j) => j.toString()).includes(req.user.id) ||
+      req.user.role === 'judge' ||
+      req.user.role === 'admin';
+
+    if (!isAssigned) return res.status(403).json({ success: false, message: 'You are not authorized to evaluate this hackathon' });
 
     // validate criteria
     const validCriteria = submission.hackathon.judgingCriteria.map((c) => c.name);
@@ -102,4 +111,41 @@ const getReviewsForSubmission = async (req, res, next) => {
   }
 };
 
-module.exports = { getAssignedSubmissions, submitReview, getReviewsForSubmission };
+// @route POST /api/reviews/hackathon/:id/winners (judge, organizer, admin) — judge panel winner selection
+const publishJudgeWinners = async (req, res, next) => {
+  try {
+    const { winners } = req.body; // array of { place, teamId, teamName, projectName, prize }
+    const hackathon = await Hackathon.findById(req.params.id);
+    if (!hackathon) {
+      return res.status(404).json({ success: false, message: 'Hackathon not found' });
+    }
+
+    if (!Array.isArray(winners) || winners.length === 0) {
+      return res.status(400).json({ success: false, message: 'Winner payload cannot be empty' });
+    }
+
+    hackathon.winners = winners.map((w) => ({
+      place: w.place,
+      team: w.teamId || null,
+      teamName: w.teamName,
+      projectName: w.projectName,
+      prize: w.prize,
+      announcedAt: new Date(),
+    }));
+
+    hackathon.resultsPublished = true;
+    hackathon.status = 'completed';
+    await hackathon.save();
+
+    res.json({
+      success: true,
+      message: 'Judge panel winner selection published successfully!',
+      hackathon,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports = { getAssignedSubmissions, submitReview, getReviewsForSubmission, publishJudgeWinners };
+

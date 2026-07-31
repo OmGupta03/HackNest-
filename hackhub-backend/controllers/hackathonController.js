@@ -19,13 +19,14 @@ const createHackathon = async (req, res, next) => {
 const getHackathons = async (req, res, next) => {
   try {
     const { search, mode, theme, registrationStatus, status } = req.query;
-    const filter = {};
+    const filter = { isTakedown: { $ne: true } };
 
     if (search) filter.title = { $regex: search, $options: 'i' };
     if (mode) filter.mode = mode;
     if (theme) filter.theme = { $regex: theme, $options: 'i' };
     if (registrationStatus) filter.registrationStatus = registrationStatus;
     if (status) filter.status = status;
+    else filter.status = { $ne: 'draft' };
 
     const hackathons = await Hackathon.find(filter)
       .populate('organizer', 'name email')

@@ -1,15 +1,30 @@
 const mongoose = require('mongoose');
+const jwt = require('jsonwebtoken');
 const Submission = require('../models/Submission');
 const Hackathon = require('../models/Hackathon');
+const User = require('../models/User');
 
-// @route GET /api/leaderboard/:hackathonId  (public - gated by resultsPublished)
+// @route GET /api/leaderboard/:hackathonId  (public or judge/organizer preview)
 const getLeaderboard = async (req, res, next) => {
   try {
     const hackathonId = new mongoose.Types.ObjectId(req.params.hackathonId);
 
     const hackathon = await Hackathon.findById(hackathonId);
     if (!hackathon) return res.status(404).json({ success: false, message: 'Hackathon not found' });
-    if (!hackathon.resultsPublished) {
+
+    let currentUser = null;
+    if (req.cookies && req.cookies.token) {
+      try {
+        const decoded = jwt.verify(req.cookies.token, process.env.JWT_SECRET || 'fallback_secret');
+        currentUser = await User.findById(decoded.id).select('role isBlocked');
+      } catch (e) {
+        // ignore invalid token for public requests
+      }
+    }
+
+    const isStaffOrJudge = currentUser && !currentUser.isBlocked && ['organizer', 'judge', 'admin'].includes(currentUser.role);
+
+    if (!hackathon.resultsPublished && !isStaffOrJudge) {
       return res.status(403).json({ success: false, message: 'Results have not been published yet' });
     }
 
@@ -70,10 +85,16 @@ const getLeaderboard = async (req, res, next) => {
       ...entry,
     }));
 
-    res.json({ success: true, count: ranked.length, leaderboard: ranked });
+    res.json({
+      success: true,
+      count: ranked.length,
+      isUnpublishedPreview: !hackathon.resultsPublished,
+      leaderboard: ranked,
+    });
   } catch (err) {
     next(err);
   }
 };
 
 module.exports = { getLeaderboard };
+
