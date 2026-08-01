@@ -7,9 +7,9 @@ const User = require('../models/User');
 // @route GET /api/organizer/stats  (organizer)
 const getOrganizerStats = async (req, res, next) => {
   try {
-    const organizerId = req.user.id;
-
-    const myHackathons = await Hackathon.find({ organizer: organizerId });
+    const mongoose = require('mongoose');
+    const orgIdObj = mongoose.Types.ObjectId.isValid(organizerId) ? new mongoose.Types.ObjectId(organizerId) : organizerId;
+    const myHackathons = await Hackathon.find({ $or: [{ organizer: organizerId }, { organizer: orgIdObj }] });
     const hackathonIds = myHackathons.map((h) => h._id);
 
     const totalEventsCount = myHackathons.length;

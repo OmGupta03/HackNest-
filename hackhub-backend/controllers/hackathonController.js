@@ -42,7 +42,9 @@ const getHackathons = async (req, res, next) => {
 // @route GET /api/hackathons/organizer/my  (organizer, admin)
 const getOrganizerHackathons = async (req, res, next) => {
   try {
-    const hackathons = await Hackathon.find({ organizer: req.user.id })
+    const mongoose = require('mongoose');
+    const orgIdObj = mongoose.Types.ObjectId.isValid(req.user.id) ? new mongoose.Types.ObjectId(req.user.id) : req.user.id;
+    const hackathons = await Hackathon.find({ $or: [{ organizer: req.user.id }, { organizer: orgIdObj }] })
       .populate('organizer', 'name email')
       .populate('assignedJudges', 'name email')
       .sort({ createdAt: -1 });

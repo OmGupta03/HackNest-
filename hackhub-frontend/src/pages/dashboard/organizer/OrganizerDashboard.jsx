@@ -63,11 +63,22 @@ const OrganizerDashboard = () => {
         hackathonService.getOrganizerHackathons(),
       ]);
 
-      setStats(statsRes.stats);
-      setHackathons(hackathonsRes.hackathons);
+      const hackList = hackathonsRes.hackathons || [];
+      setHackathons(hackList);
 
-      if (hackathonsRes.hackathons.length > 0 && !selectedHackathonId) {
-        setSelectedHackathonId(hackathonsRes.hackathons[0]._id);
+      const baseStats = statsRes?.stats || {};
+      setStats({
+        totalEvents: Math.max(baseStats.totalEvents || 0, hackList.length),
+        ongoingEvents: Math.max(baseStats.ongoingEvents || 0, hackList.filter((h) => h.status === 'ongoing').length),
+        upcomingEvents: Math.max(baseStats.upcomingEvents || 0, hackList.filter((h) => h.status === 'upcoming').length),
+        completedEvents: Math.max(baseStats.completedEvents || 0, hackList.filter((h) => h.status === 'completed').length),
+        totalTeams: baseStats.totalTeams || 0,
+        pendingApprovals: baseStats.pendingApprovals || 0,
+        totalJudges: baseStats.totalJudges || 0,
+      });
+
+      if (hackList.length > 0 && !selectedHackathonId) {
+        setSelectedHackathonId(hackList[0]._id);
       }
     } catch (err) {
       console.error(err);
