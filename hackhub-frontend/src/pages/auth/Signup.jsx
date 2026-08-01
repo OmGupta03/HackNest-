@@ -6,16 +6,19 @@ import { useAuth } from '../../hooks/useAuth';
 import Input from '../../components/common/Input';
 import Select from '../../components/common/Select';
 import Button from '../../components/common/Button';
+import GoogleLoginButton from '../../components/auth/GoogleLoginButton';
 import { emailRule, passwordRule, requiredRule } from '../../utils/validators';
 
 const Signup = () => {
-  const { register, handleSubmit, formState: { errors } } = useForm({
+  const { register, handleSubmit, watch, formState: { errors } } = useForm({
     defaultValues: { role: 'participant' },
   });
-  const { signup } = useAuth();
+  const { signup, googleLogin } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [serverError, setServerError] = useState('');
+
+  const selectedRole = watch('role');
 
   const onSubmit = async (data) => {
     setLoading(true);
@@ -27,6 +30,17 @@ const Signup = () => {
       setServerError(err.message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGoogleSuccess = async (credential) => {
+    setServerError('');
+    try {
+      const user = await googleLogin({ credential, role: selectedRole });
+      navigate(`/${user.role}/dashboard`);
+    } catch (err) {
+      setServerError(err.message || 'Google authentication failed');
+      throw err;
     }
   };
 
@@ -53,6 +67,24 @@ const Signup = () => {
               <span>{serverError}</span>
             </div>
           )}
+
+          <div className="mb-6 space-y-4">
+            <GoogleLoginButton
+              onSuccess={handleGoogleSuccess}
+              onError={(err) => setServerError(err.message || 'Google Sign-Up failed')}
+              text="Sign up with Google"
+              role={selectedRole}
+            />
+
+            <div className="relative my-6 text-center">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-slate-200 dark:border-slate-800" />
+              </div>
+              <span className="relative px-4 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 bg-white dark:bg-slate-900">
+                Or register with email
+              </span>
+            </div>
+          </div>
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <Input

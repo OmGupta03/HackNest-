@@ -6,14 +6,25 @@ const Registration = require('../models/Registration');
 // @route GET /api/reviews/assigned (judge) — all submissions & registered teams assigned/available to judge
 const getAssignedSubmissions = async (req, res, next) => {
   try {
-    const hackathons = await Hackathon.find({ status: { $ne: 'draft' }, isTakedown: { $ne: true } })
+    // Find non-draft, non-takedown hackathons
+    const allHackathons = await Hackathon.find({ status: { $ne: 'draft' }, isTakedown: { $ne: true } })
       .populate('organizer', 'name email')
       .populate('assignedJudges', 'name email')
-      .select('_id title theme mode status prizePool description judgingCriteria resultsPublished winners');
+      .sort({ createdAt: -1 });
 
-    const submissions = await Submission.find({})
+    // Filter hackathons assigned to this judge (or open to all judges if assignedJudges is empty)
+    const judgeIdStr = req.user.id.toString();
+    const hackathons = allHackathons.filter((h) => {
+      if (req.user.role === 'admin') return true;
+      if (!h.assignedJudges || h.assignedJudges.length === 0) return true;
+      return h.assignedJudges.some((j) => j._id.toString() === judgeIdStr || j.toString() === judgeIdStr);
+    });
+
+    const hackathonIds = hackathons.map((h) => h._id);
+
+    const submissions = await Submission.find({ hackathon: { $in: hackathonIds } })
       .populate('team', 'name leader members')
-      .populate('hackathon', 'title theme mode status judgingCriteria');
+      .populate('hackathon', 'title theme mode status judgingCriteria assignedJudges');
 
     const reviews = await Review.find({ judge: req.user.id });
     const reviewMap = new Map();

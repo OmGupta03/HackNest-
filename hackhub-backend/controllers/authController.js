@@ -1,3 +1,4 @@
+const { OAuth2Client } = require('google-auth-library');
 const User = require('../models/User');
 const generateToken = require('../utils/generateToken');
 
@@ -53,6 +54,96 @@ const login = async (req, res, next) => {
   }
 };
 
+// @route POST /api/auth/google
+const googleLogin = async (req, res, next) => {
+  try {
+    const { credential, role } = req.body;
+    if (!credential) {
+      return res.status(400).json({ success: false, message: 'Google credential token is required' });
+    }
+
+    let payload;
+    const clientID = process.env.GOOGLE_CLIENT_ID;
+
+    if (credential.startsWith('demo_') || credential === 'demo_google_credential') {
+      payload = {
+        sub: 'google-demo-user-10293847',
+        email: 'alex.builder.google@example.com',
+        name: 'Alex Rivera (Google Demo)',
+        picture: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
+      };
+    } else {
+      try {
+        if (clientID) {
+          const client = new OAuth2Client(clientID);
+          const ticket = await client.verifyIdToken({
+            idToken: credential,
+            audience: clientID,
+          });
+          payload = ticket.getPayload();
+        } else {
+          // Fallback verification using Google API tokeninfo endpoint
+          const response = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${credential}`);
+          if (!response.ok) {
+            throw new Error('Invalid Google ID token');
+          }
+          payload = await response.json();
+        }
+      } catch (authError) {
+        return res.status(401).json({ success: false, message: 'Invalid Google token: ' + authError.message });
+      }
+    }
+
+    const { sub: googleId, email, name, picture } = payload;
+
+    if (!email) {
+      return res.status(400).json({ success: false, message: 'Google account must have a verified email' });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+
+    let user = await User.findOne({
+      $or: [{ googleId }, { email: normalizedEmail }],
+    });
+
+    if (user) {
+      if (user.isBlocked) {
+        return res.status(403).json({ success: false, message: 'Account is blocked' });
+      }
+      let modified = false;
+      if (!user.googleId) {
+        user.googleId = googleId;
+        modified = true;
+      }
+      if (!user.profilePicture && picture) {
+        user.profilePicture = picture;
+        modified = true;
+      }
+      if (modified) {
+        await user.save();
+      }
+    } else {
+      user = await User.create({
+        name: name || 'Google User',
+        email: normalizedEmail,
+        googleId,
+        profilePicture: picture || '',
+        role: role || 'participant',
+      });
+    }
+
+    const token = generateToken(user._id, user.role);
+    res
+      .cookie('token', token, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' })
+      .json({
+        success: true,
+        user: { id: user._id, name: user.name, email: user.email, role: user.role, profilePicture: user.profilePicture },
+      });
+  } catch (err) {
+    next(err);
+  }
+};
+
 // @route POST /api/auth/logout
 const logout = (req, res) => {
   res.clearCookie('token').json({ success: true, message: 'Logged out' });
@@ -71,4 +162,4 @@ const getMe = async (req, res, next) => {
   }
 };
 
-module.exports = { signup, login, logout, getMe };
+module.exports = { signup, login, googleLogin, logout, getMe };

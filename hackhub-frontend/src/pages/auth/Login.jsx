@@ -5,11 +5,12 @@ import { HiLockClosed, HiArrowRight } from 'react-icons/hi2';
 import { useAuth } from '../../hooks/useAuth';
 import Input from '../../components/common/Input';
 import Button from '../../components/common/Button';
+import GoogleLoginButton from '../../components/auth/GoogleLoginButton';
 import { emailRule, requiredRule } from '../../utils/validators';
 
 const Login = () => {
   const { register, handleSubmit, formState: { errors } } = useForm();
-  const { login } = useAuth();
+  const { login, googleLogin } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [serverError, setServerError] = useState('');
@@ -24,6 +25,17 @@ const Login = () => {
       setServerError(err.message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGoogleSuccess = async (credential) => {
+    setServerError('');
+    try {
+      const user = await googleLogin({ credential });
+      navigate(`/${user.role}/dashboard`);
+    } catch (err) {
+      setServerError(err.message || 'Google authentication failed');
+      throw err;
     }
   };
 
@@ -50,6 +62,23 @@ const Login = () => {
               <span>{serverError}</span>
             </div>
           )}
+
+          <div className="mb-6">
+            <GoogleLoginButton
+              onSuccess={handleGoogleSuccess}
+              onError={(err) => setServerError(err.message || 'Google Sign-In failed')}
+              text="Sign in with Google"
+            />
+
+            <div className="relative my-6 text-center">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-slate-200 dark:border-slate-800" />
+              </div>
+              <span className="relative px-4 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 bg-white dark:bg-slate-900">
+                Or continue with email
+              </span>
+            </div>
+          </div>
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <Input

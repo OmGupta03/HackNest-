@@ -329,26 +329,33 @@ const TeamPage = () => {
   const isLeader = team && user && (team.leader._id === user._id || team.leader === user.id || team.leader._id === user.id);
 
   return (
-    <div className="max-w-xl mx-auto px-4 py-10 space-y-6">
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 space-y-8 animate-fade-in">
       <PageHeader
         title="Team Workspace"
-        description="Manage team members, send invites, and register your team for hackathons."
+        description="Manage your team workspace, inspect registration profiles, send teammate invites, and register for hackathons."
       />
 
       {/* Target Hackathon Selector */}
       {hackathons.length > 0 && (
-        <Card className="p-4 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <HiSparkles className="text-brand-600 dark:text-brand-400 text-lg shrink-0" />
-            <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-              Target Hackathon:
-            </span>
+        <Card className="p-4 sm:p-5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-950/80 text-brand-600 dark:text-brand-400 border border-brand-200/60 dark:border-brand-800/60 flex items-center justify-center text-lg shrink-0">
+              <HiSparkles />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                Selected Hackathon Event
+              </span>
+              <p className="text-sm font-bold text-slate-900 dark:text-white">
+                {hackathon?.title || 'Hackathon Workspace'}
+              </p>
+            </div>
           </div>
 
           <select
             value={selectedHackathonId}
             onChange={(e) => handleHackathonChange(e.target.value)}
-            className="w-full sm:w-80 text-xs font-semibold bg-white dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-500"
+            className="w-full sm:w-80 text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-500"
           >
             {hackathons.map((h) => (
               <option key={h._id} value={h._id}>
@@ -360,8 +367,9 @@ const TeamPage = () => {
       )}
 
       {actionError && (
-        <div className="p-3 text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 rounded-lg">
-          {actionError}
+        <div className="p-4 text-xs font-semibold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/80 border border-red-200 dark:border-red-800/80 rounded-2xl flex items-center gap-2">
+          <span>⚠️</span>
+          <span>{actionError}</span>
         </div>
       )}
 
@@ -371,28 +379,31 @@ const TeamPage = () => {
         <>
           {/* Case 1: Has a pending invite */}
           {pendingInvite && !team && (
-            <Card className="border-brand-200 dark:border-brand-800/40">
-              <h2 className="font-semibold text-lg text-slate-900 dark:text-white mb-1">Team Invitation</h2>
-              <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">
-                You've been invited to join <span className="font-semibold text-brand-600 dark:text-brand-400">{pendingInvite.name}</span>.
+            <Card className="p-6 sm:p-8 border-brand-200 dark:border-brand-800/40">
+              <h2 className="font-bold text-xl text-slate-900 dark:text-white mb-2">Team Invitation Pending</h2>
+              <p className="text-sm text-slate-600 dark:text-slate-400 mb-6">
+                You've been invited to join team <span className="font-bold text-brand-600 dark:text-brand-400">{pendingInvite.name}</span> for {hackathon?.title || 'this event'}.
               </p>
-              <Button onClick={handleAcceptInvite} loading={actionLoading}>Accept Invite</Button>
+              <Button onClick={handleAcceptInvite} loading={actionLoading} size="md">
+                Accept Invitation & Join Team
+              </Button>
             </Card>
           )}
 
           {/* Case 2: No team & no invite */}
           {!team && !pendingInvite && (
-            <Card className="border-brand-200 dark:border-brand-900/40 text-center py-8 space-y-4">
-              <div>
-                <h2 className="font-extrabold text-2xl text-slate-900 dark:text-white mb-1">
-                  Hackathon Registration
+            <Card className="p-8 sm:p-12 text-center space-y-6 border-dashed border-2 border-slate-200 dark:border-slate-800">
+              <div className="max-w-md mx-auto space-y-2">
+                <Badge variant="brand">{hackathon?.title || 'Hackathon Event'}</Badge>
+                <h2 className="font-extrabold text-2xl text-slate-900 dark:text-white tracking-tight">
+                  No Active Team Registered
                 </h2>
-                <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto">
-                  Complete your team name and member details in one step to enter {hackathon?.title || 'this event'}.
+                <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Complete your team workspace details to enter {hackathon?.title || 'this event'} and submit project repositories.
                 </p>
               </div>
               <Button onClick={handleOpenRegisterModal} size="lg" className="shadow-lg shadow-brand-600/30 gap-2">
-                Open Registration Form <HiArrowRight className="text-lg" />
+                Create & Register Team <HiArrowRight className="text-lg" />
               </Button>
             </Card>
           )}
@@ -400,120 +411,130 @@ const TeamPage = () => {
           {/* Case 3: Has a team */}
           {team && (
             <div className="space-y-6">
-              <Card className="border-slate-200/80 dark:border-slate-800 shadow-sm">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <h2 className="font-extrabold text-2xl text-slate-900 dark:text-white tracking-tight">{team.name}</h2>
-                      {isLeader && (
-                        <span className="text-xs bg-brand-50 dark:bg-brand-950/80 text-brand-600 dark:text-brand-400 border border-brand-200 dark:border-brand-800 px-2.5 py-0.5 rounded-full font-bold">
-                          Leader
-                        </span>
-                      )}
-                    </div>
+              <Card className="p-6 sm:p-8 border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
+                {/* Header Row */}
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center flex-wrap gap-3">
+                    <h2 className="font-black text-2xl sm:text-3xl text-slate-900 dark:text-white tracking-tight">{team.name}</h2>
                     {registration ? (
-                      <div className="mt-1.5 flex items-center gap-2">
-                        <Badge variant={registration.status === 'approved' ? 'success' : registration.status === 'rejected' ? 'danger' : 'warning'}>
-                          Registration: {registration.status}
-                        </Badge>
-                        <span className="text-xs text-slate-400">• Registered for {hackathon?.title}</span>
-                      </div>
+                      <Badge variant={registration.status === 'approved' ? 'success' : registration.status === 'rejected' ? 'danger' : 'warning'}>
+                        Registration: {registration.status}
+                      </Badge>
                     ) : (
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                        Not registered yet for {hackathon?.title}
-                      </p>
+                      <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold">
+                        ⚠️ Not registered for event
+                      </span>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  {/* Actions */}
+                  <div className="flex items-center flex-wrap gap-3">
                     {isLeader && (
                       <Button
                         onClick={handleOpenRegisterModal}
                         variant="outline"
-                        size="sm"
-                        className="gap-1.5 text-xs font-semibold cursor-pointer"
+                        size="md"
+                        className="gap-2 text-xs font-bold cursor-pointer"
                       >
                         <HiPencilSquare className="text-base text-brand-500" />
-                        {registration ? 'Edit Registration' : 'Register Now'}
+                        {registration ? 'Edit Registration' : 'Complete Registration'}
                       </Button>
                     )}
                     {!isLeader && (
-                      <Button variant="outline" size="sm" onClick={handleLeave} loading={actionLoading}>
+                      <Button variant="outline" size="md" onClick={handleLeave} loading={actionLoading}>
                         Leave Team
                       </Button>
                     )}
                     {isLeader && (
-                      <Button variant="danger" size="sm" onClick={handleDeleteTeam} loading={actionLoading} className="gap-1 text-xs">
-                        <HiTrash className="text-sm" /> Delete
+                      <Button variant="danger" size="md" onClick={handleDeleteTeam} loading={actionLoading} className="gap-1.5 text-xs font-bold">
+                        <HiTrash className="text-base" /> Delete Team
                       </Button>
                     )}
                   </div>
                 </div>
 
-                {/* Registration Summary Banner if registered */}
+                {/* Registration Details Card */}
                 {registration && (
-                  <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 mb-6">
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Registered Profile Details</p>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                      <div>
-                        <span className="text-slate-400">Leader Name:</span>
-                        <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">{registration.leaderName || user?.name}</p>
+                  <div className="bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+                    <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                      Registered Leader & Contact Details
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+                      <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200/60 dark:border-slate-800">
+                        <span className="text-[11px] font-semibold text-slate-400 block">Leader Name</span>
+                        <p className="font-bold text-sm text-slate-900 dark:text-white mt-0.5">{registration.leaderName || user?.name}</p>
                       </div>
-                      <div>
-                        <span className="text-slate-400">Leader Email:</span>
-                        <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">{registration.leaderEmail || user?.email}</p>
+                      <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200/60 dark:border-slate-800 overflow-hidden">
+                        <span className="text-[11px] font-semibold text-slate-400 block">Leader Email</span>
+                        <p className="font-bold text-sm text-slate-900 dark:text-white mt-0.5 truncate">{registration.leaderEmail || user?.email}</p>
                       </div>
-                      <div>
-                        <span className="text-slate-400">Leader Age:</span>
-                        <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">{registration.leaderAge || 'N/A'}</p>
+                      <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200/60 dark:border-slate-800">
+                        <span className="text-[11px] font-semibold text-slate-400 block">Leader Age</span>
+                        <p className="font-bold text-sm text-slate-900 dark:text-white mt-0.5">{registration.leaderAge || 'N/A'} yrs</p>
                       </div>
                     </div>
                   </div>
                 )}
 
-                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Team Members ({team.members?.length || 1})</p>
-                <ul className="space-y-2 mb-4">
-                  {(team.members || []).map((m) => (
-                    <li key={m._id} className="flex items-center justify-between text-sm bg-slate-50 dark:bg-slate-800/60 px-4 py-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-600 dark:text-brand-400 flex items-center justify-center font-bold text-xs">
-                          {m.name?.[0]?.toUpperCase() || 'M'}
-                        </div>
-                        <div>
-                          <p className="text-slate-800 dark:text-slate-200 font-semibold text-sm">
-                            {m.name} {m._id === team.leader?._id && <span className="text-xs text-brand-600 dark:text-brand-400 ml-1 font-bold">(Leader)</span>}
-                          </p>
-                          <p className="text-xs text-slate-400">{m.email}</p>
-                        </div>
-                      </div>
-                      {isLeader && m._id !== team.leader?._id && (
-                        <div className="flex gap-3">
-                          <button
-                            onClick={() => handleTransferLeadership(m._id)}
-                            className="text-xs text-brand-600 dark:text-brand-400 hover:underline cursor-pointer font-semibold"
-                          >
-                            Make Leader
-                          </button>
-                          <button
-                            onClick={() => handleRemoveMember(m._id)}
-                            className="text-xs text-red-600 dark:text-red-400 hover:underline cursor-pointer font-semibold"
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                {/* Team Members List */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                      Team Members ({team.members?.length || 1})
+                    </h3>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">Max Size: {hackathon?.maxTeamSize || 4} Members</span>
+                  </div>
 
+                  <div className="grid grid-cols-1 gap-2.5">
+                    {(team.members || []).map((m) => (
+                      <div key={m._id} className="flex items-center justify-between text-sm bg-slate-50 dark:bg-slate-800/50 px-4 py-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-brand-100 dark:bg-brand-900/60 text-brand-600 dark:text-brand-400 flex items-center justify-center font-black text-sm shrink-0">
+                            {m.name?.[0]?.toUpperCase() || 'M'}
+                          </div>
+                          <div>
+                            <p className="text-slate-900 dark:text-white font-bold text-sm flex items-center gap-2">
+                              {m.name}
+                              {m._id === team.leader?._id && (
+                                <span className="text-[10px] bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 border border-brand-200 dark:border-brand-800 px-2 py-0.5 rounded-md font-bold">
+                                  Leader
+                                </span>
+                              )}
+                            </p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">{m.email}</p>
+                          </div>
+                        </div>
+
+                        {isLeader && m._id !== team.leader?._id && (
+                          <div className="flex items-center gap-3 shrink-0">
+                            <button
+                              onClick={() => handleTransferLeadership(m._id)}
+                              className="text-xs text-brand-600 dark:text-brand-400 hover:underline cursor-pointer font-bold"
+                            >
+                              Make Leader
+                            </button>
+                            <button
+                              onClick={() => handleRemoveMember(m._id)}
+                              className="text-xs text-red-600 dark:text-red-400 hover:underline cursor-pointer font-bold"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Pending Invitations */}
                 {team.pendingInvites?.length > 0 && (
-                  <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Pending Invitations</p>
-                    <div className="space-y-1.5">
+                  <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                    <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Pending Invitations</h3>
+                    <div className="space-y-2">
                       {team.pendingInvites.map((inv) => (
-                        <div key={inv.email} className="flex items-center justify-between text-xs bg-amber-50/50 dark:bg-amber-950/30 px-3.5 py-2 rounded-lg border border-amber-200/50 dark:border-amber-900/40">
-                          <span className="text-slate-700 dark:text-slate-300 font-medium">{inv.email}</span>
-                          <span className="text-amber-600 dark:text-amber-400 font-semibold">Awaiting Acceptance</span>
+                        <div key={inv.email} className="flex items-center justify-between text-xs bg-amber-50/60 dark:bg-amber-950/40 px-4 py-3 rounded-xl border border-amber-200/60 dark:border-amber-900/50">
+                          <span className="text-slate-800 dark:text-slate-200 font-semibold">{inv.email}</span>
+                          <span className="text-amber-600 dark:text-amber-400 font-bold">Awaiting Acceptance</span>
                         </div>
                       ))}
                     </div>
@@ -521,21 +542,27 @@ const TeamPage = () => {
                 )}
               </Card>
 
-              {/* Invite form — leader only */}
+              {/* Invite Form */}
               {isLeader && (
-                <Card>
-                  <h2 className="font-bold text-lg text-slate-900 dark:text-white mb-3">Invite Teammates</h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Enter a registered user's email address to send an invitation to join {team.name}.</p>
-                  <form onSubmit={inviteForm.handleSubmit(handleInvite)} className="flex gap-3 items-start">
-                    <div className="flex-1">
+                <Card className="p-6 sm:p-8 space-y-4">
+                  <div>
+                    <h2 className="font-bold text-lg text-slate-900 dark:text-white">Invite Teammates</h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      Send an email invitation to add registered members to {team.name}.
+                    </p>
+                  </div>
+                  <form onSubmit={inviteForm.handleSubmit(handleInvite)} className="flex flex-col sm:flex-row gap-3 items-start">
+                    <div className="w-full flex-1">
                       <Input
-                        placeholder="Registered user's email"
+                        placeholder="Registered user's email (e.g. teammate@example.com)"
                         {...inviteForm.register('email', emailRule)}
                         error={inviteForm.formState.errors.email?.message}
                         className="!mb-0"
                       />
                     </div>
-                    <Button type="submit" loading={actionLoading} className="shrink-0">Invite Member</Button>
+                    <Button type="submit" loading={actionLoading} className="w-full sm:w-auto shrink-0">
+                      Send Invitation
+                    </Button>
                   </form>
                 </Card>
               )}

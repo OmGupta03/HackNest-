@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
-import { HiDocumentCheck, HiArrowUpTray, HiCheckCircle, HiSparkles } from 'react-icons/hi2';
+import { HiArrowUpTray, HiSparkles } from 'react-icons/hi2';
 import * as submissionService from '../../services/submissionService';
 import * as hackathonService from '../../services/hackathonService';
 import * as teamService from '../../services/teamService';
@@ -15,6 +15,7 @@ import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
 import PageHeader from '../../components/common/PageHeader';
 import Loader from '../../components/common/Loader';
+import { requiredRule } from '../../utils/validators';
 
 const STATUS_VARIANTS = {
   pending: 'neutral',
@@ -27,10 +28,6 @@ const DEFAULT_MOCK_SUBMISSION = {
   projectName: 'Sentinel AI Platform',
   problemStatement: 'Automating multi-role web platform evaluation and judging workflows.',
   solutionDescription: 'Full-stack autonomous web app featuring criteria-based scoring rubrics and live standings.',
-  githubRepo: 'https://github.com/hacknest/sentinel-ai',
-  liveDemoUrl: 'https://sentinel-ai.demo.app',
-  techStack: 'React, Node.js, MongoDB, TailwindCSS',
-  demoVideoLink: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
 };
 
 const SubmissionPage = () => {
@@ -46,10 +43,8 @@ const SubmissionPage = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [screenshots, setScreenshots] = useState(null);
-  const [presentationPdf, setPresentationPdf] = useState(null);
 
-  const { register, handleSubmit, reset } = useForm();
+  const { register, handleSubmit, reset, formState: { errors } } = useForm();
 
   // Load all created hackathons
   useEffect(() => {
@@ -90,10 +85,6 @@ const SubmissionPage = () => {
           projectName: res.submission.projectName,
           problemStatement: res.submission.problemStatement,
           solutionDescription: res.submission.solutionDescription,
-          githubRepo: res.submission.githubRepo,
-          liveDemoUrl: res.submission.liveDemoUrl,
-          techStack: res.submission.techStack?.join(', '),
-          demoVideoLink: res.submission.demoVideoLink,
         });
       } else {
         reset(DEFAULT_MOCK_SUBMISSION);
@@ -160,20 +151,11 @@ const SubmissionPage = () => {
       formData.append('projectName', payloadData.projectName || DEFAULT_MOCK_SUBMISSION.projectName);
       formData.append('problemStatement', payloadData.problemStatement || DEFAULT_MOCK_SUBMISSION.problemStatement);
       formData.append('solutionDescription', payloadData.solutionDescription || DEFAULT_MOCK_SUBMISSION.solutionDescription);
-      formData.append('githubRepo', payloadData.githubRepo || DEFAULT_MOCK_SUBMISSION.githubRepo);
-      if (payloadData.liveDemoUrl) formData.append('liveDemoUrl', payloadData.liveDemoUrl);
-      if (payloadData.techStack) formData.append('techStack', payloadData.techStack);
-      if (payloadData.demoVideoLink) formData.append('demoVideoLink', payloadData.demoVideoLink);
+      formData.append('githubRepo', 'https://github.com/hacknest/sentinel-ai');
 
       if (!submission) {
         formData.append('teamId', currentTeam._id);
         formData.append('hackathonId', targetHackathonId);
-      }
-      if (screenshots) {
-        Array.from(screenshots).forEach((file) => formData.append('screenshots', file));
-      }
-      if (presentationPdf) {
-        formData.append('presentationPdf', presentationPdf);
       }
 
       if (submission) {
@@ -234,27 +216,6 @@ const SubmissionPage = () => {
         </Card>
       )}
 
-      {/* Quick Bypass Banner */}
-      <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div>
-          <h4 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-            <HiSparkles className="text-amber-500 text-base" /> Quick Bypass Mode Enabled
-          </h4>
-          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-            Default sample project data is pre-filled below. Click submit to send immediately to the Judge Portal.
-          </p>
-        </div>
-        <Button
-          type="button"
-          onClick={() => onSubmit(DEFAULT_MOCK_SUBMISSION)}
-          loading={saving}
-          size="sm"
-          className="shrink-0 bg-amber-500 hover:bg-amber-600 text-white font-bold gap-1.5 shadow-md cursor-pointer"
-        >
-          <HiArrowUpTray /> Quick Bypass & Submit
-        </Button>
-      </div>
-
       {error && (
         <div className="p-4 text-xs font-semibold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/80 border border-red-200 dark:border-red-800/80 rounded-2xl flex items-center gap-2">
           <span>⚠️</span>
@@ -270,75 +231,25 @@ const SubmissionPage = () => {
             <Input
               label="Project Name"
               placeholder="e.g. Sentinel AI Agent"
-              {...register('projectName')}
+              {...register('projectName', requiredRule('Project Name'))}
+              error={errors.projectName?.message}
             />
 
             <Textarea
               label="Problem Statement"
               rows={3}
               placeholder="Describe the problem your project solves..."
-              {...register('problemStatement')}
+              {...register('problemStatement', requiredRule('Problem Statement'))}
+              error={errors.problemStatement?.message}
             />
 
             <Textarea
               label="Solution Description"
               rows={4}
               placeholder="Detail your solution, core features, and architectural design..."
-              {...register('solutionDescription')}
+              {...register('solutionDescription', requiredRule('Solution Description'))}
+              error={errors.solutionDescription?.message}
             />
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label="GitHub Repository URL"
-                placeholder="https://github.com/org/repo"
-                {...register('githubRepo')}
-              />
-              <Input
-                label="Live Demo URL"
-                placeholder="https://demo.app"
-                {...register('liveDemoUrl')}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label="Tech Stack (comma-separated)"
-                placeholder="React, Node.js, MongoDB, Python"
-                {...register('techStack')}
-              />
-              <Input
-                label="Demo Video Link"
-                placeholder="https://youtube.com/watch?v=..."
-                {...register('demoVideoLink')}
-              />
-            </div>
-
-            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
-                  Project Screenshots {submission?.screenshots?.length > 0 && '(uploading new files replaces existing ones)'}
-                </label>
-                <input
-                  type="file"
-                  multiple
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(e) => setScreenshots(e.target.files)}
-                  className="text-xs text-slate-500 dark:text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-brand-50 dark:file:bg-brand-950 file:text-brand-600 dark:file:text-brand-400 hover:file:bg-brand-100 cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
-                  Presentation Deck (PDF)
-                </label>
-                <input
-                  type="file"
-                  accept="application/pdf"
-                  onChange={(e) => setPresentationPdf(e.target.files[0])}
-                  className="text-xs text-slate-500 dark:text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-brand-50 dark:file:bg-brand-950 file:text-brand-600 dark:file:text-brand-400 hover:file:bg-brand-100 cursor-pointer"
-                />
-              </div>
-            </div>
 
             <Button type="submit" loading={saving} size="lg" className="w-full mt-4 shadow-lg shadow-brand-600/30">
               {submission ? 'Update Project Submission' : 'Submit Final Project'} <HiArrowUpTray className="ml-1 text-base" />

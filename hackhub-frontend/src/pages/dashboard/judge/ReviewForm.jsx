@@ -1,10 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-  HiCodeBracket,
-  HiGlobeAlt,
-  HiVideoCamera,
-  HiDocumentText,
   HiLockClosed,
   HiPencilSquare,
   HiArrowLeft,
@@ -52,7 +48,7 @@ const ReviewForm = () => {
 
         const initialScores = {};
         definedCriteria.forEach((c) => {
-          initialScores[c.name] = 0;
+          initialScores[c.name] = '';
         });
 
         if (currentAssigned && currentAssigned.existingReview) {
@@ -74,13 +70,22 @@ const ReviewForm = () => {
     fetchData();
   }, [submissionId]);
 
-  const handleSliderChange = (criterionName, val, maxMarks) => {
+  const handleScoreChange = (criterionName, rawVal, maxMarks) => {
     if (isAlreadyLocked) return;
-    const num = Math.min(Math.max(Number(val), 0), maxMarks);
+    if (rawVal === '' || rawVal === null || rawVal === undefined) {
+      setScores((prev) => ({ ...prev, [criterionName]: '' }));
+      return;
+    }
+    const parsed = parseInt(rawVal, 10);
+    if (isNaN(parsed)) {
+      setScores((prev) => ({ ...prev, [criterionName]: '' }));
+      return;
+    }
+    const num = Math.min(Math.max(parsed, 0), maxMarks);
     setScores((prev) => ({ ...prev, [criterionName]: num }));
   };
 
-  const totalScore = Object.values(scores).reduce((sum, v) => sum + v, 0);
+  const totalScore = Object.values(scores).reduce((sum, v) => sum + (Number(v) || 0), 0);
   const maxPossible = criteria.reduce((sum, c) => sum + c.maxMarks, 0);
 
   const handleSave = async (isDraft = false) => {
@@ -120,20 +125,8 @@ const ReviewForm = () => {
   if (error && !submission)
     return <p className="text-red-600 dark:text-red-400 text-center py-12">{error}</p>;
 
-  // Video embed helper
-  const getVideoEmbedUrl = (link) => {
-    if (!link) return null;
-    if (link.includes('youtube.com/watch') || link.includes('youtu.be')) {
-      const videoId = link.split('v=')[1] || link.split('/').pop();
-      return `https://www.youtube.com/embed/${videoId.split('&')[0]}`;
-    }
-    return null;
-  };
-
-  const embedUrl = getVideoEmbedUrl(submission.demoVideoLink);
-
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-12">
+    <div className="max-w-7xl mx-auto space-y-6 pb-12 animate-fade-in">
       {/* Header bar */}
       <div className="flex items-center justify-between">
         <button
@@ -150,119 +143,47 @@ const ReviewForm = () => {
 
       {/* Main Split-Screen Viewer Container */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* LEFT PANE: Project Inspector Viewer */}
+        {/* LEFT PANE: Clean Project Details */}
         <div className="lg:col-span-6 space-y-6">
-          <Card className="p-6 space-y-6">
-            <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400">
+          <Card className="p-6 sm:p-8 space-y-6">
+            <div className="pb-4 border-b border-slate-100 dark:border-slate-800">
+              <span className="text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400">
                 Team {submission.team?.name}
               </span>
-              <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 leading-tight">
+              <h1 className="text-2xl font-black text-slate-900 dark:text-white mt-1 leading-tight">
                 {submission.projectName}
               </h1>
             </div>
 
-            {/* Embedded Video Player or Fallback Banner */}
-            {embedUrl ? (
-              <div className="aspect-video w-full rounded-2xl overflow-hidden shadow-md border border-slate-200 dark:border-slate-800 bg-black">
-                <iframe
-                  src={embedUrl}
-                  title="Demo Video Preview"
-                  className="w-full h-full"
-                  allowFullScreen
-                />
-              </div>
-            ) : (
-              <div className="p-6 rounded-2xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 text-center space-y-2">
-                <HiVideoCamera className="text-3xl mx-auto text-slate-400" />
-                <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-                  {submission.demoVideoLink ? (
-                    <a
-                      href={submission.demoVideoLink}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-brand-600 dark:text-brand-400 underline font-bold"
-                    >
-                      Open Video Demo Link →
-                    </a>
-                  ) : (
-                    'No video link provided for this submission'
-                  )}
-                </p>
-              </div>
-            )}
-
             {/* Problem Statement & Solution */}
-            <div className="space-y-3 pt-2">
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Problem Statement:</h3>
-                <p className="text-xs text-slate-700 dark:text-slate-300 mt-1 leading-relaxed">
+            <div className="space-y-6">
+              <div className="bg-slate-50 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-1.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Problem Statement</h3>
+                <p className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed">
                   {submission.problemStatement}
                 </p>
               </div>
 
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Solution Description:</h3>
-                <p className="text-xs text-slate-700 dark:text-slate-300 mt-1 leading-relaxed">
+              <div className="bg-slate-50 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-1.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Solution Description</h3>
+                <p className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed">
                   {submission.solutionDescription}
                 </p>
               </div>
             </div>
-
-            {/* Tech Stack Pills */}
-            {submission.techStack?.length > 0 && (
-              <div className="pt-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-2">
-                  Tech Stack Used:
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {submission.techStack.map((t) => (
-                    <span
-                      key={t}
-                      className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
-                    >
-                      {t}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Link Buttons */}
-            <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap gap-3">
-              <a
-                href={submission.githubRepo}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 dark:bg-slate-800 text-white hover:bg-slate-800 transition"
-              >
-                <HiCodeBracket className="text-base" /> Inspect GitHub Repository
-              </a>
-
-              {submission.liveDemoUrl && (
-                <a
-                  href={submission.liveDemoUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-brand-600 text-white hover:bg-brand-700 transition"
-                >
-                  <HiGlobeAlt className="text-base" /> Launch Live Demo
-                </a>
-              )}
-            </div>
           </Card>
         </div>
 
-        {/* RIGHT PANE: Interactive Scoring Rubric */}
+        {/* RIGHT PANE: Modern Systematic Marks Evaluation Interface */}
         <div className="lg:col-span-6 space-y-6">
           <Card className="p-6 sm:p-8 space-y-6">
             <div className="flex justify-between items-center border-b border-slate-200/80 dark:border-slate-800 pb-4">
               <div>
                 <h2 className="font-extrabold text-xl text-slate-900 dark:text-white flex items-center gap-2">
-                  <HiSparkles className="text-amber-500" /> Interactive Scoring Rubric
+                  <HiSparkles className="text-amber-500" /> Interactive Evaluation Rubric
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Adjust sliders for each evaluation criterion.
+                  Assign marks per criterion using steppers or percentage presets.
                 </p>
               </div>
 
@@ -275,39 +196,33 @@ const ReviewForm = () => {
               </div>
             </div>
 
-            {/* Criteria Sliders */}
-            <div className="space-y-6">
+            {/* Clean Input Box Per Criterion */}
+            <div className="space-y-3">
               {criteria.map((c) => {
-                const currentVal = scores[c.name] || 0;
+                const currentVal = scores[c.name] ?? 0;
                 return (
-                  <div key={c.name} className="space-y-2">
-                    <div className="flex justify-between items-center text-xs font-bold text-slate-800 dark:text-slate-200">
-                      <span>{c.name}</span>
-                      <span className="font-mono text-brand-600 dark:text-brand-400 text-sm">
-                        {currentVal} / {c.maxMarks} marks
-                      </span>
+                  <div
+                    key={c.name}
+                    className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-4"
+                  >
+                    <div>
+                      <span className="text-sm font-bold text-slate-900 dark:text-white block">{c.name}</span>
+                      <span className="text-xs font-semibold text-slate-400">Max Score: {c.maxMarks} marks</span>
                     </div>
 
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="range"
-                        min={0}
-                        max={c.maxMarks}
-                        step={1}
-                        value={currentVal}
-                        disabled={isAlreadyLocked}
-                        onChange={(e) => handleSliderChange(c.name, e.target.value, c.maxMarks)}
-                        className="w-full accent-brand-600 cursor-pointer disabled:cursor-not-allowed"
-                      />
+                    <div className="flex items-center gap-2 shrink-0">
                       <input
                         type="number"
                         min={0}
                         max={c.maxMarks}
-                        value={currentVal}
+                        placeholder="0"
+                        value={currentVal === '' ? '' : currentVal}
                         disabled={isAlreadyLocked}
-                        onChange={(e) => handleSliderChange(c.name, e.target.value, c.maxMarks)}
-                        className="w-16 px-2 py-1 text-center font-mono font-bold text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => handleScoreChange(c.name, e.target.value, c.maxMarks)}
+                        className="w-24 px-3 py-2 text-center font-mono font-bold text-base bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-brand-600 dark:text-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500 shadow-sm"
                       />
+                      <span className="text-xs font-bold text-slate-500 dark:text-slate-400">/ {c.maxMarks}</span>
                     </div>
                   </div>
                 );
@@ -320,8 +235,8 @@ const ReviewForm = () => {
                 Qualitative Judge Feedback & Notes:
               </label>
               <textarea
-                className="w-full p-3 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:bg-slate-100 dark:disabled:bg-slate-950"
-                rows={4}
+                className="w-full p-3.5 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:bg-slate-100 dark:disabled:bg-slate-950"
+                rows={3}
                 disabled={isAlreadyLocked}
                 placeholder="Provide detailed feedback on technical execution, UI polish, and architecture..."
                 value={comments}

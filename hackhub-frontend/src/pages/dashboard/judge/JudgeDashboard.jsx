@@ -213,11 +213,35 @@ const JudgeDashboard = () => {
 
       {/* 5. Project Submissions Grid */}
       {filteredSubmissions.length === 0 ? (
-        <Card className="p-12 text-center space-y-3">
-          <p className="text-base font-bold text-slate-800 dark:text-slate-200">No project submissions found.</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Select a different hackathon tab or clear your search filters.
-          </p>
+        <Card className="p-10 text-center space-y-4 border-dashed border-2 border-slate-200 dark:border-slate-800">
+          {selectedHackathonObj ? (
+            <div className="max-w-md mx-auto space-y-3">
+              <Badge variant="brand">{selectedHackathonObj.title}</Badge>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Active Event Monitored</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                This event is active on your Judge panel. Project submissions submitted by participants will appear here automatically for evaluation.
+              </p>
+              {selectedHackathonObj.judgingCriteria && selectedHackathonObj.judgingCriteria.length > 0 && (
+                <div className="pt-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Judging Criteria Configured:</p>
+                  <div className="flex flex-wrap justify-center gap-1.5">
+                    {selectedHackathonObj.judgingCriteria.map((c, i) => (
+                      <span key={i} className="text-[11px] bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg font-semibold text-slate-700 dark:text-slate-300">
+                        {c.name} ({c.maxMarks} pts)
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-base font-bold text-slate-800 dark:text-slate-200">No project submissions found.</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Select a hackathon event tab above or clear your search filters.
+              </p>
+            </div>
+          )}
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
