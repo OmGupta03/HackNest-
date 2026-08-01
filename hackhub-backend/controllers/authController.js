@@ -15,12 +15,13 @@ const signup = async (req, res, next) => {
 
     const user = await User.create({ name, email: normalizedEmail, password, role: role || 'participant' });
     const token = generateToken(user._id, user.role);
-
+    const isProd = process.env.NODE_ENV === 'production';
     res
-      .cookie('token', token, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' })
+      .cookie('token', token, { httpOnly: true, sameSite: isProd ? 'none' : 'lax', secure: isProd })
       .status(201)
       .json({
         success: true,
+        token,
         user: { id: user._id, name: user.name, email: user.email, role: user.role },
       });
   } catch (err) {
@@ -43,12 +44,18 @@ const login = async (req, res, next) => {
     }
 
     const token = generateToken(user._id, user.role);
+    const isProd = process.env.NODE_ENV === 'production';
     res
-      .cookie('token', token, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' })
+      .cookie('token', token, { httpOnly: true, sameSite: isProd ? 'none' : 'lax', secure: isProd })
       .json({
         success: true,
+        token,
         user: { id: user._id, name: user.name, email: user.email, role: user.role },
       });
+  } catch (err) {
+    next(err);
+  }
+};
   } catch (err) {
     next(err);
   }
@@ -133,10 +140,12 @@ const googleLogin = async (req, res, next) => {
     }
 
     const token = generateToken(user._id, user.role);
+    const isProd = process.env.NODE_ENV === 'production';
     res
-      .cookie('token', token, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' })
+      .cookie('token', token, { httpOnly: true, sameSite: isProd ? 'none' : 'lax', secure: isProd })
       .json({
         success: true,
+        token,
         user: { id: user._id, name: user.name, email: user.email, role: user.role, profilePicture: user.profilePicture },
       });
   } catch (err) {
