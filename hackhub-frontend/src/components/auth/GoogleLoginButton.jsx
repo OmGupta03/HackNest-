@@ -38,8 +38,10 @@ const GoogleLoginButton = ({
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
+  const initializedRef = useRef(false);
+
   useEffect(() => {
-    if (!clientId) return;
+    if (!clientId || initializedRef.current) return;
 
     const handleCredentialResponse = (response) => {
       if (response && response.credential) {
@@ -56,7 +58,7 @@ const GoogleLoginButton = ({
     };
 
     const initializeGoogleBtn = () => {
-      if (!window.google?.accounts?.id) return;
+      if (!window.google?.accounts?.id || initializedRef.current) return;
 
       try {
         window.google.accounts.id.initialize({
@@ -65,6 +67,7 @@ const GoogleLoginButton = ({
           auto_select: false,
           cancel_on_tap_outside: true,
         });
+        initializedRef.current = true;
 
         if (buttonRef.current) {
           buttonRef.current.innerHTML = '';
