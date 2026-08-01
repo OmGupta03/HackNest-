@@ -56,10 +56,6 @@ const login = async (req, res, next) => {
     next(err);
   }
 };
-  } catch (err) {
-    next(err);
-  }
-};
 
 // @route POST /api/auth/google
 const googleLogin = async (req, res, next) => {
