@@ -6,8 +6,8 @@
 
 ## 🌐 Live Demo & Deployment Links
 
-- **Frontend App**: [Deploying on Vercel / Render](https://hacknest-platform.vercel.app) *(Replace with your live deployed frontend URL)*
-- **Backend API Server**: [https://hacknest-backend.onrender.com](https://hacknest-backend.onrender.com) *(Replace with your live deployed API URL)*
+- **Frontend Live App**: [https://hack-nest-sigma.vercel.app](https://hack-nest-sigma.vercel.app)
+- **Backend API Server**: [https://hacknest-backend.onrender.com](https://hacknest-backend.onrender.com)
 - **GitHub Repository**: [https://github.com/OmGupta03/HackNest-](https://github.com/OmGupta03/HackNest-)
 
 ---
