@@ -50,9 +50,14 @@ const getOrganizerStats = async (req, res, next) => {
 const updateHackathonStatus = async (req, res, next) => {
   try {
     const { status } = req.body; // 'draft' | 'upcoming' | 'ongoing' | 'completed'
-    const hackathon = await Hackathon.findOne({ _id: req.params.id, organizer: req.user.id });
+    const hackathon = await Hackathon.findById(req.params.id);
     if (!hackathon) {
-      return res.status(404).json({ success: false, message: 'Hackathon not found or unauthorized' });
+      return res.status(404).json({ success: false, message: 'Hackathon not found' });
+    }
+
+    const isOwner = hackathon.organizer.toString() === req.user.id.toString();
+    if (!isOwner && req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Unauthorized action on this hackathon' });
     }
 
     if (!['draft', 'upcoming', 'ongoing', 'completed'].includes(status)) {
@@ -132,9 +137,14 @@ const exportRegistrationsCsv = async (req, res, next) => {
 const publishWinners = async (req, res, next) => {
   try {
     const { winners } = req.body; // array of { place, teamId, teamName, projectName, prize }
-    const hackathon = await Hackathon.findOne({ _id: req.params.id, organizer: req.user.id });
+    const hackathon = await Hackathon.findById(req.params.id);
     if (!hackathon) {
-      return res.status(404).json({ success: false, message: 'Hackathon not found or unauthorized' });
+      return res.status(404).json({ success: false, message: 'Hackathon not found' });
+    }
+
+    const isOwner = hackathon.organizer.toString() === req.user.id.toString();
+    if (!isOwner && req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Unauthorized action on this hackathon' });
     }
 
     if (!Array.isArray(winners) || winners.length === 0) {

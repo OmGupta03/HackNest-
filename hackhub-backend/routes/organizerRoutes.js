@@ -10,7 +10,7 @@ const {
   publishWinners,
 } = require('../controllers/organizerController');
 
-router.use(verifyToken, requireRole('organizer'));
+router.use(verifyToken, requireRole('organizer', 'admin'));
 
 router.get('/stats', getOrganizerStats);
 router.patch('/hackathons/:id/status', updateHackathonStatus);
