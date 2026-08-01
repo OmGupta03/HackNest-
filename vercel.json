@@ -1,0 +1,10 @@
+{
+  "buildCommand": "cd hackhub-frontend && npm install && npm run build",
+  "outputDirectory": "hackhub-frontend/dist",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
